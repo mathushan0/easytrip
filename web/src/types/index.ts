@@ -127,6 +127,19 @@ export interface TripWithDays extends Trip {
   days: ItineraryDay[];
 }
 
+/** Payload accepted by POST /trips (and the local data layer) */
+export interface CreateTripPayload {
+  destination: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  budgetAmount?: number;
+  budgetCurrency?: string;
+  tripType?: TripType;
+  travelPace?: TravelPace;
+  interests?: string[];
+  dietary?: string[];
+}
+
 // ─── Itinerary ────────────────────────────────────────────────────────────────
 
 export interface WeatherSnapshot {

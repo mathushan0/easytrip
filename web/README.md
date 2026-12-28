@@ -2,6 +2,21 @@
 
 Responsive web application for trip planning built with Next.js, React, Tailwind CSS, and TypeScript.
 
+## Running
+
+```bash
+cd web
+npm install
+npm run dev        # http://localhost:3000
+```
+
+Out of the box the app runs in **local mode**: trips, itineraries, task
+completion and expenses are stored in the browser (localStorage), so every
+screen works without the API server. Sign in with any email.
+
+To use the real API instead, set `NEXT_PUBLIC_API_URL=http://localhost:3000/api/v1`
+in `web/.env.local` and start the server in `server/`.
+
 ## Project Structure
 
 ```

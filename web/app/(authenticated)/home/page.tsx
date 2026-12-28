@@ -17,7 +17,7 @@ export default function HomePage() {
   useEffect(() => {
     const fetchTrips = async () => {
       try {
-        const response = await tripsAPI.list({ limit: 10 });
+        const response = await tripsAPI.list({ limit: 100 });
         const tripsData = response.data.data;
         setTrips(tripsData);
 
@@ -36,9 +36,9 @@ export default function HomePage() {
   }, [setTrips]);
 
   const stats = {
-    totalTrips: user?.totalTrips || 0,
-    totalDays: user?.totalDays || 0,
-    countriesVisited: user?.countriesVisited?.length || 0,
+    totalTrips: trips.length,
+    totalDays: trips.reduce((sum, t) => sum + (t.durationDays || 0), 0),
+    countriesVisited: new Set(trips.map((t) => t.countryCode).filter(Boolean)).size,
   };
 
   return (
@@ -64,7 +64,7 @@ export default function HomePage() {
           <p className="text-4xl font-bold text-blue-600 mt-2">{stats.totalTrips}</p>
         </div>
         <div className="bg-white p-6 rounded-lg shadow">
-          <p className="text-gray-600 text-sm font-medium">Days Traveled</p>
+          <p className="text-gray-600 text-sm font-medium">Days Travelled</p>
           <p className="text-4xl font-bold text-green-600 mt-2">{stats.totalDays}</p>
         </div>
         <div className="bg-white p-6 rounded-lg shadow">

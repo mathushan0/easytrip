@@ -66,6 +66,7 @@ interface UserState {
   setUser: (user: User) => void;
   setAuthTokens: (accessToken: string, refreshToken: string) => void;
   clearAuth: () => void;
+  logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => void;
   setLoading: (loading: boolean) => void;
   fetchUser: () => Promise<void>;
@@ -111,6 +112,25 @@ export const useUserStore = create<UserState>((set) => {
     },
 
     clearAuth: () => {
+      storage.delete(USER_KEY);
+      storage.delete(TOKEN_KEY);
+      storage.delete(REFRESH_TOKEN_KEY);
+      set({
+        user: null,
+        authToken: null,
+        refreshToken: null,
+        entitlements: GUEST_ENTITLEMENTS,
+        isAuthenticated: false,
+      });
+    },
+
+    logout: async () => {
+      try {
+        const { authAPI } = await import('@/lib/api');
+        await authAPI.logout();
+      } catch {
+        // clearing local state below is what matters
+      }
       storage.delete(USER_KEY);
       storage.delete(TOKEN_KEY);
       storage.delete(REFRESH_TOKEN_KEY);

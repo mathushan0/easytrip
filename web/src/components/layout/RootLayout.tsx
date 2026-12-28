@@ -12,21 +12,10 @@ import Sidebar from './Sidebar';
 
 export interface RootLayoutProps {
   children: React.ReactNode;
-  header?: React.ReactNode;
   footer?: React.ReactNode;
-  currentPath?: string;
-  onNavigate?: (path: string) => void;
-  userTier?: 'explorer' | 'voyager' | 'nomad_pro';
 }
 
-const RootLayout: React.FC<RootLayoutProps> = ({
-  children,
-  header,
-  footer,
-  currentPath = '/',
-  onNavigate,
-  userTier = 'explorer',
-}) => {
+const RootLayout: React.FC<RootLayoutProps> = ({ children, footer }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -35,22 +24,16 @@ const RootLayout: React.FC<RootLayoutProps> = ({
       <Header
         onMenuToggle={() => setSidebarOpen(!sidebarOpen)}
         navItems={[
-          { label: 'Home', href: '/home' },
+          { label: 'Home', href: '/' },
           { label: 'Trips', href: '/trips' },
-          { label: 'Create', href: '/create' },
+          { label: 'Create', href: '/create-trip' },
         ]}
       />
 
       {/* Main layout: Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
-        <Sidebar
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          currentPath={currentPath}
-          onNavigate={onNavigate}
-          userTier={userTier}
-        />
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
         {/* Main content area */}
         <main className="flex-1 overflow-y-auto">

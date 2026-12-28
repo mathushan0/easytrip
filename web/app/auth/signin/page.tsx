@@ -3,17 +3,24 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { authAPI, setToken } from '@/lib/api';
+import { authAPI, setToken, LOCAL_MODE } from '@/lib/api';
 import { useUserStore } from '@/stores/userStore';
 
 export default function SignInPage() {
   const router = useRouter();
-  const { setUser } = useUserStore();
+  const { setUser, setAuthTokens } = useUserStore();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const finishSignIn = (token: string, user: any) => {
+    setToken(token);
+    setAuthTokens(token, '');
+    setUser(user);
+    router.push(user.profileSetupDone ? '/' : '/auth/profile-setup');
+  };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,10 +28,16 @@ export default function SignInPage() {
     setError('');
 
     try {
-      await authAPI.signInWithEmail({ email });
+      const response = await authAPI.signInWithEmail({ email });
+      if (LOCAL_MODE) {
+        // Local mode signs in straight away — no OTP server to send a code from.
+        const { token, user } = response.data as any;
+        finishSignIn(token, user);
+        return;
+      }
       setStep('otp');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to send OTP');
+      setError(err.response?.data?.message || err.message || 'Failed to send OTP');
     } finally {
       setLoading(false);
     }
@@ -38,12 +51,7 @@ export default function SignInPage() {
     try {
       const response = await authAPI.signInWithEmail({ email, otp });
       const { token, user } = response.data as any;
-      
-      setToken(token);
-      setUser(user);
-      
-      // Redirect to profile setup if not done, else home
-      router.push(user.profileSetupDone ? '/' : '/auth/profile-setup');
+      finishSignIn(token, user);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid OTP');
     } finally {
@@ -52,27 +60,11 @@ export default function SignInPage() {
   };
 
   const handleGoogleSignIn = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      // TODO: Integrate Google OAuth
-      console.log('Google sign-in not yet implemented');
-      setError('Google sign-in coming soon');
-    } finally {
-      setLoading(false);
-    }
+    setError('Google sign-in is not available yet — use email below.');
   };
 
   const handleAppleSignIn = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      // TODO: Integrate Apple OAuth
-      console.log('Apple sign-in not yet implemented');
-      setError('Apple sign-in coming soon');
-    } finally {
-      setLoading(false);
-    }
+    setError('Apple sign-in is not available yet — use email below.');
   };
 
   return (
@@ -92,10 +84,11 @@ export default function SignInPage() {
         {step === 'email' ? (
           <form onSubmit={handleEmailSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
                 Email Address
               </label>
               <input
+                id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -109,16 +102,22 @@ export default function SignInPage() {
               disabled={loading}
               className="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
             >
-              {loading ? 'Sending...' : 'Send OTP'}
+              {loading ? 'Signing in...' : LOCAL_MODE ? 'Continue' : 'Send OTP'}
             </button>
+            {LOCAL_MODE && (
+              <p className="text-xs text-gray-500 text-center">
+                Local demo mode: your data is saved in this browser only.
+              </p>
+            )}
           </form>
         ) : (
           <form onSubmit={handleOtpSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="otp" className="block text-sm font-medium text-gray-700 mb-1">
                 One-Time Password
               </label>
               <input
+                id="otp"
                 type="text"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
@@ -166,6 +165,12 @@ export default function SignInPage() {
 
         <div className="mt-6 text-center text-sm text-gray-600">
           <p>
+            New here?{' '}
+            <Link href="/auth/signup" className="text-blue-600 hover:underline">
+              Create an account
+            </Link>
+          </p>
+          <p className="mt-2">
             By signing in, you agree to our{' '}
             <Link href="/terms" className="text-blue-600 hover:underline">
               Terms

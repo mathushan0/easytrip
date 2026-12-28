@@ -10,6 +10,7 @@ export default function TripsListPage() {
   const { trips, setTrips } = useTripStore();
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'active' | 'archived'>('all');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const fetchTrips = async () => {
@@ -18,6 +19,7 @@ export default function TripsListPage() {
         setTrips(response.data.data);
       } catch (err) {
         console.error('Failed to load trips:', err);
+        setError('Failed to load trips');
       } finally {
         setLoading(false);
       }
@@ -63,6 +65,12 @@ export default function TripsListPage() {
         ))}
       </div>
 
+      {error && (
+        <div className="p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+          {error}
+        </div>
+      )}
+
       {/* Trips Grid */}
       {loading ? (
         <div className="flex items-center justify-center py-12">
@@ -89,7 +97,9 @@ export default function TripsListPage() {
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">{trip.destination}</h3>
-                  <p className="text-sm text-gray-600 mt-1">{trip.city && `${trip.city}, `}{trip.countryCode}</p>
+                  <p className="text-sm text-gray-600 mt-1">
+                    {[trip.city, trip.countryCode].filter(Boolean).join(', ')}
+                  </p>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${
                   trip.status === 'active'

@@ -3,10 +3,12 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { tripsAPI, itineraryAPI } from '@/lib/api';
+import { useUserStore } from '@/stores/userStore';
 import type { CreateTripPayload, TripType, TravelPace } from '@/types';
 
 export default function CreateTripPage() {
   const router = useRouter();
+  const { user } = useUserStore();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -16,7 +18,7 @@ export default function CreateTripPage() {
     startDate: '',
     endDate: '',
     budgetAmount: '',
-    budgetCurrency: 'USD',
+    budgetCurrency: user?.preferredCurrency || 'USD',
     tripType: 'solo' as TripType,
     travelPace: 'balanced' as TravelPace,
     interests: [] as string[],
@@ -41,13 +43,16 @@ export default function CreateTripPage() {
     }));
   };
 
+  const datesValid = !formData.startDate || !formData.endDate || formData.endDate >= formData.startDate;
+  const canContinue = !!formData.destination.trim() && !!formData.startDate && !!formData.endDate && datesValid;
+
   const handleSubmit = async () => {
     setLoading(true);
     setError('');
 
     try {
       const payload: CreateTripPayload = {
-        destination: formData.destination,
+        destination: formData.destination.trim(),
         startDate: formData.startDate,
         endDate: formData.endDate,
         budgetAmount: parseFloat(formData.budgetAmount) || 0,
@@ -61,12 +66,12 @@ export default function CreateTripPage() {
       const response = await tripsAPI.create(payload);
       const trip = response.data;
 
-      // Optionally trigger itinerary generation
+      // Build the initial day-by-day itinerary
       await itineraryAPI.generateItinerary(trip.id);
 
       router.push(`/itinerary/${trip.id}`);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create trip');
+      setError(err.response?.data?.message || err.message || 'Failed to create trip');
     } finally {
       setLoading(false);
     }
@@ -89,10 +94,11 @@ export default function CreateTripPage() {
       {step === 1 && (
         <div className="bg-white p-6 rounded-lg shadow space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label htmlFor="destination" className="block text-sm font-medium text-gray-700 mb-2">
               Destination
             </label>
             <input
+              id="destination"
               type="text"
               value={formData.destination}
               onChange={(e) => updateFormData('destination', e.target.value)}
@@ -103,10 +109,11 @@ export default function CreateTripPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-2">
                 Start Date
               </label>
               <input
+                id="startDate"
                 type="date"
                 value={formData.startDate}
                 onChange={(e) => updateFormData('startDate', e.target.value)}
@@ -114,21 +121,33 @@ export default function CreateTripPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-2">
                 End Date
               </label>
               <input
+                id="endDate"
                 type="date"
                 value={formData.endDate}
+                min={formData.startDate || undefined}
                 onChange={(e) => updateFormData('endDate', e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
 
+          {!datesValid && (
+            <p className="text-sm text-red-600">The end date cannot be before the start date.</p>
+          )}
+
+          {formData.startDate && formData.endDate && datesValid && (
+            <p className="text-sm text-gray-600">
+              {Math.round((new Date(formData.endDate).getTime() - new Date(formData.startDate).getTime()) / 86400000) + 1} days
+            </p>
+          )}
+
           <button
             onClick={() => setStep(2)}
-            disabled={!formData.destination || !formData.startDate || !formData.endDate}
+            disabled={!canContinue}
             className="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50"
           >
             Next: Budget & Preferences
@@ -141,11 +160,13 @@ export default function CreateTripPage() {
         <div className="bg-white p-6 rounded-lg shadow space-y-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="budgetAmount" className="block text-sm font-medium text-gray-700 mb-2">
                 Budget Amount
               </label>
               <input
+                id="budgetAmount"
                 type="number"
+                min="0"
                 value={formData.budgetAmount}
                 onChange={(e) => updateFormData('budgetAmount', e.target.value)}
                 placeholder="5000"
@@ -153,10 +174,11 @@ export default function CreateTripPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label htmlFor="budgetCurrency" className="block text-sm font-medium text-gray-700 mb-2">
                 Currency
               </label>
               <select
+                id="budgetCurrency"
                 value={formData.budgetCurrency}
                 onChange={(e) => updateFormData('budgetCurrency', e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
@@ -171,9 +193,9 @@ export default function CreateTripPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <span className="block text-sm font-medium text-gray-700 mb-2">
               Trip Type
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-2">
               {tripTypes.map((type) => (
                 <button
@@ -192,9 +214,9 @@ export default function CreateTripPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <span className="block text-sm font-medium text-gray-700 mb-2">
               Travel Pace
-            </label>
+            </span>
             <div className="grid grid-cols-3 gap-2">
               {travelPaces.map((pace) => (
                 <button
@@ -233,9 +255,9 @@ export default function CreateTripPage() {
       {step === 3 && (
         <div className="bg-white p-6 rounded-lg shadow space-y-6">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">
+            <span className="block text-sm font-medium text-gray-700 mb-3">
               Interests (Select all that apply)
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-2">
               {interestOptions.map((interest) => (
                 <button
@@ -254,9 +276,9 @@ export default function CreateTripPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-3">
+            <span className="block text-sm font-medium text-gray-700 mb-3">
               Dietary Preferences
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-2">
               {dietaryOptions.map((dietary) => (
                 <button
